@@ -1,7 +1,9 @@
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 
-const connectionString = process.env.DATABASE_URL ?? ''
+// Strip pgbouncer=true — it's a Prisma hint, not understood by the raw pg driver
+const rawUrl = process.env.DATABASE_URL ?? ''
+const connectionString = rawUrl.replace('?pgbouncer=true', '').replace('&pgbouncer=true', '')
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient }
 

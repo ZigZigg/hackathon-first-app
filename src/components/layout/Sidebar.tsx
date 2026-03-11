@@ -27,6 +27,7 @@ export type NavItem = {
 export const navItems: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['ADMIN', 'MEMBER', 'VIEWER'] },
   { href: '/leave/my', label: 'My Leaves', icon: CalendarDays, roles: ['VIEWER', 'MEMBER', 'ADMIN'] },
+  { href: '/leave/calendar', label: 'Team Calendar', icon: CalendarDays, roles: ['VIEWER', 'MEMBER', 'ADMIN'] },
   { href: '/leave/approvals', label: 'Approvals', icon: CheckSquare, roles: ['MEMBER', 'ADMIN'] },
   { href: '/onboarding/tasks', label: 'My Tasks', icon: ListTodo, roles: ['VIEWER', 'MEMBER', 'ADMIN'] },
   { href: '/onboarding/manage', label: 'Onboarding Manage', icon: Users, roles: ['ADMIN'] },

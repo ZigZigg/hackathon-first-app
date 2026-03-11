@@ -1,6 +1,9 @@
 import { PrismaClient } from '@prisma/client'
+import { PrismaPg } from '@prisma/adapter-pg'
 
-const db = new PrismaClient()
+const connectionString = process.env.DATABASE_URL ?? ''
+const adapter = new PrismaPg({ connectionString })
+const db = new PrismaClient({ adapter })
 
 async function main() {
   // Create demo users

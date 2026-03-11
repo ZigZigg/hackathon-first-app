@@ -4,6 +4,15 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import {
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Loader2,
+  Info,
+  CalendarDays,
+  Users,
+} from 'lucide-react'
 import { api } from '@/lib/trpc/client'
 import { Button } from '@/components/ui/button'
 
@@ -40,6 +49,72 @@ function getConflictCardState(data: ConflictData): 'green' | 'yellow' | 'red' {
   if (!data.approved || data.conflicts.length >= 3) return 'red'
   if (data.conflicts.length >= 1) return 'yellow'
   return 'green'
+}
+
+// Conflict card configs — hoisted outside render (rendering-hoist-jsx)
+const CONFLICT_CONFIG = {
+  green: {
+    wrapper: 'border-green-200 bg-green-50',
+    icon: CheckCircle2,
+    iconClass: 'text-green-600',
+    title: 'text-green-800',
+    body: 'text-green-700',
+  },
+  yellow: {
+    wrapper: 'border-yellow-200 bg-yellow-50',
+    icon: AlertTriangle,
+    iconClass: 'text-yellow-600',
+    title: 'text-yellow-800',
+    body: 'text-yellow-700',
+  },
+  red: {
+    wrapper: 'border-red-200 bg-red-50',
+    icon: XCircle,
+    iconClass: 'text-red-600',
+    title: 'text-red-800',
+    body: 'text-red-700',
+  },
+} as const
+
+function ConflictCard({ data, state }: { data: ConflictData; state: 'green' | 'yellow' | 'red' }) {
+  const cfg = CONFLICT_CONFIG[state]
+  const Icon = cfg.icon
+
+  const title =
+    state === 'green'
+      ? `All clear — ${data.balanceRemaining} days remaining, no team conflicts`
+      : state === 'yellow'
+        ? 'Team conflicts detected'
+        : !data.approved
+          ? (data.warning ?? 'Insufficient leave balance')
+          : 'High team conflict — 3 or more teammates on leave'
+
+  return (
+    <div className={`rounded-lg border p-4 ${cfg.wrapper}`}>
+      <div className="flex items-start gap-3">
+        <Icon className={`h-5 w-5 mt-0.5 flex-shrink-0 ${cfg.iconClass}`} />
+        <div className="flex-1 space-y-1">
+          <p className={`text-sm font-semibold ${cfg.title}`}>{title}</p>
+          {data.conflicts.length > 0 ? (
+            <ul className="mt-2 space-y-1">
+              {data.conflicts.map((c, i) => (
+                <li key={i} className={`text-sm flex items-center gap-2 ${cfg.body}`}>
+                  <Users className="h-3 w-3 flex-shrink-0" />
+                  {c.userName}: {c.dates}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {data.suggestion ? (
+            <p className={`text-sm mt-1 ${cfg.body}`}>{data.suggestion}</p>
+          ) : null}
+          {state !== 'green' && data.warning ? (
+            <p className={`text-sm mt-1 ${cfg.body}`}>{data.warning}</p>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export function LeaveRequestForm() {
@@ -86,159 +161,160 @@ export function LeaveRequestForm() {
   }
 
   const cardState = conflictData ? getConflictCardState(conflictData) : null
+  const isPending = isSubmitting || createMutation.isPending
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      {successMessage && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-green-800">
-          {successMessage}
+    <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
+      {/* Card header */}
+      <div className="px-6 py-5 border-b border-border bg-muted/30">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-lg bg-blue-100">
+            <CalendarDays className="h-5 w-5 text-blue-600" />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">Leave Request</h2>
+            <p className="text-sm text-muted-foreground">Fill in the details below to submit your request</p>
+          </div>
         </div>
-      )}
+      </div>
 
-      {createMutation.error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
-          {createMutation.error.message}
+      <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-6">
+        {/* Success message */}
+        {successMessage ? (
+          <div className="flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 p-4">
+            <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+            <p className="text-sm font-medium text-green-800">{successMessage}</p>
+          </div>
+        ) : null}
+
+        {/* Mutation error */}
+        {createMutation.error ? (
+          <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4">
+            <XCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+            <p className="text-sm font-medium text-red-800">{createMutation.error.message}</p>
+          </div>
+        ) : null}
+
+        {/* Leave Type */}
+        <div className="space-y-1.5">
+          <label htmlFor="leaveTypeId" className="block text-sm font-medium text-foreground">
+            Leave Type <span className="text-red-500">*</span>
+          </label>
+          <p className="text-xs text-muted-foreground">Select the category that best describes your leave</p>
+          <select
+            id="leaveTypeId"
+            {...register('leaveTypeId')}
+            className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          >
+            <option value="">Select leave type…</option>
+            {leaveTypes?.map((type) => (
+              <option key={type.id} value={type.id}>
+                {type.name}
+              </option>
+            ))}
+          </select>
+          {errors.leaveTypeId ? (
+            <p className="text-xs text-red-600 flex items-center gap-1 mt-1">
+              <Info className="h-3 w-3" />
+              {errors.leaveTypeId.message}
+            </p>
+          ) : null}
         </div>
-      )}
 
-      {/* Leave Type */}
-      <div className="space-y-1">
-        <label htmlFor="leaveTypeId" className="block text-sm font-medium text-gray-700">
-          Leave Type
-        </label>
-        <select
-          id="leaveTypeId"
-          {...register('leaveTypeId')}
-          className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-        >
-          <option value="">Select leave type</option>
-          {leaveTypes?.map((type) => (
-            <option key={type.id} value={type.id}>
-              {type.name}
-            </option>
-          ))}
-        </select>
-        {errors.leaveTypeId && (
-          <p className="text-sm text-red-600">{errors.leaveTypeId.message}</p>
-        )}
-      </div>
+        {/* Date range — two columns on desktop */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Start Date */}
+          <div className="space-y-1.5">
+            <label htmlFor="startDate" className="block text-sm font-medium text-foreground">
+              Start Date <span className="text-red-500">*</span>
+            </label>
+            <p className="text-xs text-muted-foreground">First day of leave</p>
+            <input
+              id="startDate"
+              type="date"
+              {...register('startDate')}
+              className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+            {errors.startDate ? (
+              <p className="text-xs text-red-600 flex items-center gap-1 mt-1">
+                <Info className="h-3 w-3" />
+                {errors.startDate.message}
+              </p>
+            ) : null}
+          </div>
 
-      {/* Start Date */}
-      <div className="space-y-1">
-        <label htmlFor="startDate" className="block text-sm font-medium text-gray-700">
-          Start Date
-        </label>
-        <input
-          id="startDate"
-          type="date"
-          {...register('startDate')}
-          className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-        />
-        {errors.startDate && (
-          <p className="text-sm text-red-600">{errors.startDate.message}</p>
-        )}
-      </div>
+          {/* End Date */}
+          <div className="space-y-1.5">
+            <label htmlFor="endDate" className="block text-sm font-medium text-foreground">
+              End Date <span className="text-red-500">*</span>
+            </label>
+            <p className="text-xs text-muted-foreground">Last day of leave</p>
+            <input
+              id="endDate"
+              type="date"
+              {...register('endDate')}
+              className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+            {errors.endDate ? (
+              <p className="text-xs text-red-600 flex items-center gap-1 mt-1">
+                <Info className="h-3 w-3" />
+                {errors.endDate.message}
+              </p>
+            ) : null}
+          </div>
+        </div>
 
-      {/* End Date */}
-      <div className="space-y-1">
-        <label htmlFor="endDate" className="block text-sm font-medium text-gray-700">
-          End Date
-        </label>
-        <input
-          id="endDate"
-          type="date"
-          {...register('endDate')}
-          className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-        />
-        {errors.endDate && (
-          <p className="text-sm text-red-600">{errors.endDate.message}</p>
-        )}
-      </div>
-
-      {/* AI Conflict Check Card */}
-      {!!(watchedStart && watchedEnd) && (
-        <div>
-          {conflictLoading && (
-            <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-              <div className="flex items-center gap-2 text-sm text-gray-600">
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-400 border-t-transparent" />
-                Checking for conflicts...
+        {/* AI Conflict Check Card — ternary to avoid falsy render issues (rendering-conditional-render) */}
+        {watchedStart && watchedEnd ? (
+          <div>
+            {conflictLoading ? (
+              <div className="rounded-lg border border-border bg-muted/30 p-4">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Checking availability and team conflicts…
+                </div>
               </div>
-            </div>
-          )}
+            ) : cardState !== null && conflictData ? (
+              <ConflictCard data={conflictData} state={cardState} />
+            ) : null}
+          </div>
+        ) : null}
 
-          {!conflictLoading && cardState === 'green' && conflictData && (
-            <div className="rounded-lg border border-green-200 bg-green-50 p-4">
-              <p className="text-sm font-medium text-green-800">
-                Looks good — {conflictData.balanceRemaining} days remaining, no team conflicts
-              </p>
-              {conflictData.suggestion && (
-                <p className="mt-1 text-sm text-green-700">{conflictData.suggestion}</p>
-              )}
-            </div>
-          )}
-
-          {!conflictLoading && cardState === 'yellow' && conflictData && (
-            <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4">
-              <p className="text-sm font-medium text-yellow-800">Team conflicts detected</p>
-              <ul className="mt-2 space-y-1">
-                {conflictData.conflicts.map((c, i) => (
-                  <li key={i} className="text-sm text-yellow-700">
-                    {c.userName}: {c.dates}
-                  </li>
-                ))}
-              </ul>
-              {conflictData.warning && (
-                <p className="mt-2 text-sm text-yellow-700">{conflictData.warning}</p>
-              )}
-            </div>
-          )}
-
-          {!conflictLoading && cardState === 'red' && conflictData && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-4">
-              <p className="text-sm font-medium text-red-800">
-                {!conflictData.approved
-                  ? (conflictData.warning ?? 'Insufficient leave balance')
-                  : 'High team conflict — 3 or more teammates on leave'}
-              </p>
-              {conflictData.conflicts.length > 0 && (
-                <ul className="mt-2 space-y-1">
-                  {conflictData.conflicts.map((c, i) => (
-                    <li key={i} className="text-sm text-red-700">
-                      {c.userName}: {c.dates}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
+        {/* Reason */}
+        <div className="space-y-1.5">
+          <label htmlFor="reason" className="block text-sm font-medium text-foreground">
+            Reason{' '}
+            <span className="text-muted-foreground font-normal">(optional)</span>
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Providing a reason helps your manager process the request faster
+          </p>
+          <textarea
+            id="reason"
+            {...register('reason')}
+            rows={3}
+            className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none"
+            placeholder="E.g. Family vacation, medical appointment…"
+          />
+          {errors.reason ? (
+            <p className="text-xs text-red-600 flex items-center gap-1 mt-1">
+              <Info className="h-3 w-3" />
+              {errors.reason.message}
+            </p>
+          ) : null}
         </div>
-      )}
 
-      {/* Reason */}
-      <div className="space-y-1">
-        <label htmlFor="reason" className="block text-sm font-medium text-gray-700">
-          Reason <span className="text-gray-400">(optional)</span>
-        </label>
-        <textarea
-          id="reason"
-          {...register('reason')}
-          rows={3}
-          className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-          placeholder="Provide a reason for your leave request..."
-        />
-        {errors.reason && (
-          <p className="text-sm text-red-600">{errors.reason.message}</p>
-        )}
-      </div>
-
-      <Button
-        type="submit"
-        disabled={isSubmitting || createMutation.isPending}
-        className="w-full"
-      >
-        {createMutation.isPending ? 'Submitting...' : 'Submit Leave Request'}
-      </Button>
-    </form>
+        <Button type="submit" disabled={isPending} className="w-full gap-2">
+          {isPending ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Submitting…
+            </>
+          ) : (
+            'Submit Leave Request'
+          )}
+        </Button>
+      </form>
+    </div>
   )
 }
