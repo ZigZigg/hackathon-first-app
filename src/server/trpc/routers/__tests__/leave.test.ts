@@ -107,6 +107,46 @@ describe('leave tRPC router', () => {
         })
       ).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     })
+
+    it('throws BAD_REQUEST when user has insufficient leave balance', async () => {
+      const leaveRouter = await getLeaveRouter()
+      const mockDb = buildMockDb()
+      ;(mockDb.user.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
+        id: memberSession.user.id,
+        leaveBalance: 0,
+        managerId: 'manager-1',
+      })
+
+      const caller = leaveRouter.createCaller({ session: memberSession, db: mockDb })
+
+      await expect(
+        caller.create({
+          leaveTypeId: 'type-1',
+          startDate: new Date('2026-04-01'),
+          endDate: new Date('2026-04-05'),
+        })
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'Insufficient leave balance' })
+    })
+
+    it('throws BAD_REQUEST when user has no manager assigned', async () => {
+      const leaveRouter = await getLeaveRouter()
+      const mockDb = buildMockDb()
+      ;(mockDb.user.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
+        id: memberSession.user.id,
+        leaveBalance: 20,
+        managerId: null,
+      })
+
+      const caller = leaveRouter.createCaller({ session: memberSession, db: mockDb })
+
+      await expect(
+        caller.create({
+          leaveTypeId: 'type-1',
+          startDate: new Date('2026-04-01'),
+          endDate: new Date('2026-04-03'),
+        })
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'No manager assigned to your account' })
+    })
   })
 
   describe('approve', () => {
@@ -119,6 +159,24 @@ describe('leave tRPC router', () => {
         caller.approve({ id: 'leave-1' })
       ).rejects.toMatchObject({ code: 'FORBIDDEN' })
     })
+
+    it('throws FORBIDDEN when MEMBER is not the assigned manager', async () => {
+      const leaveRouter = await getLeaveRouter()
+      const mockDb = buildMockDb()
+      ;(mockDb.leaveRequest.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
+        id: 'leave-1',
+        status: 'PENDING',
+        managerId: 'different-manager-id',
+        userId: 'user-1',
+        days: 3,
+      })
+
+      const caller = leaveRouter.createCaller({ session: memberSession, db: mockDb })
+
+      await expect(
+        caller.approve({ id: 'leave-1' })
+      ).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'You are not the assigned manager for this request' })
+    })
   })
 
   describe('reject', () => {
@@ -130,6 +188,24 @@ describe('leave tRPC router', () => {
       await expect(
         caller.reject({ id: 'leave-1', managerNote: 'Denied due to staffing' })
       ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    })
+
+    it('throws FORBIDDEN when MEMBER is not the assigned manager', async () => {
+      const leaveRouter = await getLeaveRouter()
+      const mockDb = buildMockDb()
+      ;(mockDb.leaveRequest.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
+        id: 'leave-1',
+        status: 'PENDING',
+        managerId: 'different-manager-id',
+        userId: 'user-1',
+        days: 3,
+      })
+
+      const caller = leaveRouter.createCaller({ session: memberSession, db: mockDb })
+
+      await expect(
+        caller.reject({ id: 'leave-1', managerNote: 'Denied due to staffing' })
+      ).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'You are not the assigned manager for this request' })
     })
   })
 
@@ -148,7 +224,6 @@ describe('leave tRPC router', () => {
       const result = await caller.checkConflict({
         startDate: new Date('2026-04-01'),
         endDate: new Date('2026-04-03'),
-        userId: memberSession.user.id,
       })
 
       expect(result).toHaveProperty('approved')

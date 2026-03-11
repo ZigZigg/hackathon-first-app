@@ -34,7 +34,6 @@ export type RejectLeaveInput = z.infer<typeof rejectLeaveSchema>;
 export const checkConflictSchema = z.object({
   startDate: z.coerce.date(),
   endDate: z.coerce.date(),
-  userId: z.string().min(1, 'User ID is required'),
 });
 
 export type CheckConflictInput = z.infer<typeof checkConflictSchema>;

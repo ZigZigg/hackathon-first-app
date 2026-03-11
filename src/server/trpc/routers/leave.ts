@@ -25,6 +25,7 @@ export const leaveRouter = router({
         leaveType: true,
       },
       orderBy: { createdAt: 'desc' },
+      take: 100,
     })
   }),
 
@@ -112,6 +113,10 @@ export const leaveRouter = router({
       throw new TRPCError({ code: 'NOT_FOUND', message: 'Leave request not found' })
     }
 
+    if (request.managerId !== ctx.session.user.id && ctx.session.user.role !== 'ADMIN') {
+      throw new TRPCError({ code: 'FORBIDDEN', message: 'You are not the assigned manager for this request' })
+    }
+
     if (request.status !== 'PENDING') {
       throw new TRPCError({
         code: 'BAD_REQUEST',
@@ -147,6 +152,10 @@ export const leaveRouter = router({
 
     if (!request) {
       throw new TRPCError({ code: 'NOT_FOUND', message: 'Leave request not found' })
+    }
+
+    if (request.managerId !== ctx.session.user.id && ctx.session.user.role !== 'ADMIN') {
+      throw new TRPCError({ code: 'FORBIDDEN', message: 'You are not the assigned manager for this request' })
     }
 
     if (request.status !== 'PENDING') {
@@ -247,6 +256,7 @@ export const leaveRouter = router({
         leaveType: true,
       },
       orderBy: { createdAt: 'desc' },
+      take: 100,
     })
   }),
 })
