@@ -1,6 +1,5 @@
 import { TRPCError } from '@trpc/server'
 import { router, protectedProcedure, adminProcedure, memberProcedure } from '../trpc'
-import { db } from '@/server/db'
 import { createCycleSchema, submitReviewSchema, generateSummarySchema } from '@/lib/validations/performance'
 import { queryWithContext } from '@/server/services/ai.service'
 
@@ -24,6 +23,9 @@ export const performanceRouter = router({
   }),
 
   submitReview: memberProcedure.input(submitReviewSchema).mutation(async ({ ctx, input }) => {
+    if (input.revieweeId === ctx.session.user.id) {
+      throw new TRPCError({ code: 'BAD_REQUEST', message: 'You cannot submit a review for yourself' })
+    }
     return ctx.db.reviewEntry.upsert({
       where: {
         cycleId_revieweeId_reviewerId: {

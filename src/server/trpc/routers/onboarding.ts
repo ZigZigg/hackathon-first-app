@@ -34,6 +34,13 @@ export const onboardingRouter = router({
         })
       }
 
+      if (task.status === 'DONE') {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Task is already completed',
+        })
+      }
+
       return ctx.db.onboardingTask.update({
         where: { id: input.taskId },
         data: { status: 'DONE' },

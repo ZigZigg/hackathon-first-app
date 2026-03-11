@@ -7,6 +7,11 @@ vi.mock('@/server/db', () => ({
   db: {} as PrismaClient,
 }))
 
+// Mock NextAuth so context.ts can be imported in test environment
+vi.mock('@/server/auth', () => ({
+  auth: vi.fn().mockResolvedValue(null),
+}))
+
 describe('tRPC infrastructure', () => {
   describe('trpc.ts exports', () => {
     it('exports router, publicProcedure, protectedProcedure, adminProcedure, memberProcedure', async () => {

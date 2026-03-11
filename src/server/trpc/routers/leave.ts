@@ -125,6 +125,18 @@ export const leaveRouter = router({
     }
 
     return db.$transaction(async (tx) => {
+      const currentUser = await tx.user.findUnique({
+        where: { id: request.userId },
+        select: { leaveBalance: true },
+      })
+
+      if (!currentUser || currentUser.leaveBalance < request.days) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Employee has insufficient leave balance to approve this request',
+        })
+      }
+
       const updated = await tx.leaveRequest.update({
         where: { id },
         data: { status: 'APPROVED', managerNote: managerNote ?? null },
@@ -249,8 +261,12 @@ export const leaveRouter = router({
    * List pending approvals (MEMBER or ADMIN only).
    */
   listApprovals: memberProcedure.query(async ({ ctx }) => {
+    const isMember = ctx.session.user.role === 'MEMBER'
     return ctx.db.leaveRequest.findMany({
-      where: { status: 'PENDING' },
+      where: {
+        status: 'PENDING',
+        ...(isMember ? { managerId: ctx.session.user.id } : {}),
+      },
       include: {
         user: { select: { name: true, email: true, departmentId: true } },
         leaveType: true,

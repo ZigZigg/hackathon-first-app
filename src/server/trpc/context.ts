@@ -1,5 +1,6 @@
 import { type PrismaClient } from '@prisma/client'
 import { db } from '@/server/db'
+import { auth } from '@/server/auth'
 
 type UserRole = 'ADMIN' | 'MEMBER' | 'VIEWER'
 
@@ -17,14 +18,20 @@ export interface Context {
   db: PrismaClient
 }
 
-/**
- * Creates the tRPC context for each request.
- * Auth is resolved by individual procedures via NextAuth.
- * For now, session is always null — auth integration is added per-router.
- */
-export async function createContext(): Promise<Context> {
-  return {
-    session: null,
-    db,
-  }
+export async function createContext(_opts?: { req: Request }): Promise<Context> {
+  const nextAuthSession = await auth()
+  const rawUser = nextAuthSession?.user
+  const session =
+    rawUser
+      ? ({
+          user: {
+            id: (rawUser as { id?: string }).id ?? '',
+            role: ((rawUser as { role?: string }).role ?? 'VIEWER') as UserRole,
+            email: rawUser.email ?? '',
+            name: rawUser.name ?? null,
+          },
+        } satisfies Session)
+      : null
+
+  return { session, db }
 }

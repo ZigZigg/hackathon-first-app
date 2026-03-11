@@ -12,6 +12,7 @@ function formatDateRange(start: Date, end: Date): string {
 
 export default function ApprovalsPage() {
   const [notes, setNotes] = useState<Record<string, string>>({})
+  const [errors, setErrors] = useState<Record<string, string>>({})
 
   const { data: requests, isLoading } = api.leave.listApprovals.useQuery()
   const { mutate: approve, isPending: isApproving } = api.leave.approve.useMutation()
@@ -32,6 +33,7 @@ export default function ApprovalsPage() {
         },
         onError: (error) => {
           console.error('Approve failed:', error.message)
+          setErrors((prev) => ({ ...prev, [id]: error.message }))
         },
       }
     )
@@ -51,6 +53,7 @@ export default function ApprovalsPage() {
         },
         onError: (error) => {
           console.error('Reject failed:', error.message)
+          setErrors((prev) => ({ ...prev, [id]: error.message }))
         },
       }
     )
@@ -176,6 +179,9 @@ export default function ApprovalsPage() {
                       Reject
                     </Button>
                   </div>
+                  {errors[request.id] && (
+                    <p className="text-sm text-red-600">{errors[request.id]}</p>
+                  )}
                 </div>
               </div>
             </div>
