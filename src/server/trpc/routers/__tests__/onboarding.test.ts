@@ -134,5 +134,120 @@ describe('onboarding tRPC router', () => {
 
       await expect(caller.listTemplates()).rejects.toMatchObject({ code: 'FORBIDDEN' })
     })
+
+    it('ADMIN gets templates list', async () => {
+      const onboardingRouter = await getOnboardingRouter()
+      const mockDb = buildMockDb()
+      const mockTemplates = [
+        { id: 'tmpl-1', role: 'Engineer', title: 'Engineering Onboarding', taskPatterns: [], createdAt: new Date() },
+        { id: 'tmpl-2', role: 'Designer', title: 'Design Onboarding', taskPatterns: [], createdAt: new Date() },
+      ]
+      ;(mockDb.onboardingTemplate.findMany as ReturnType<typeof vi.fn>).mockResolvedValue(mockTemplates)
+
+      const caller = onboardingRouter.createCaller({ session: adminSession, db: mockDb })
+      const result = await caller.listTemplates()
+
+      expect(Array.isArray(result)).toBe(true)
+      expect(result).toHaveLength(2)
+      expect(result[0]).toMatchObject({ role: 'Engineer', title: 'Engineering Onboarding' })
+    })
+  })
+
+  describe('createTemplate happy path', () => {
+    it('ADMIN creates template successfully and returns template with id', async () => {
+      const onboardingRouter = await getOnboardingRouter()
+      const mockDb = buildMockDb()
+      const mockTemplate = {
+        id: 'tmpl-new-1',
+        role: 'Engineer',
+        title: 'Engineering Onboarding',
+        taskPatterns: [{ title: 'Setup laptop', dueDaysFromStart: 0 }],
+        createdAt: new Date(),
+      }
+      ;(mockDb.onboardingTemplate.create as ReturnType<typeof vi.fn>).mockResolvedValue(mockTemplate)
+
+      const caller = onboardingRouter.createCaller({ session: adminSession, db: mockDb })
+      const result = await caller.createTemplate({
+        role: 'Engineer',
+        title: 'Engineering Onboarding',
+        tasks: [{ title: 'Setup laptop', dueDaysFromStart: 0 }],
+      })
+
+      expect(result).toMatchObject({ id: 'tmpl-new-1', role: 'Engineer' })
+      expect(mockDb.onboardingTemplate.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            taskPatterns: [{ title: 'Setup laptop', dueDaysFromStart: 0 }],
+          }),
+        })
+      )
+    })
+  })
+
+  describe('assignTemplate happy path', () => {
+    it('ADMIN assigns template with patterns → creates OnboardingTask records', async () => {
+      const onboardingRouter = await getOnboardingRouter()
+      const mockDb = buildMockDb()
+
+      const taskPatterns = [
+        { title: 'Setup laptop', dueDaysFromStart: 0 },
+        { title: 'Meet the team', dueDaysFromStart: 3 },
+      ]
+      const mockTemplate = {
+        id: 'tmpl-1',
+        role: 'Engineer',
+        title: 'Engineering Onboarding',
+        taskPatterns,
+        createdAt: new Date(),
+      }
+      const mockAssignee = { id: 'user-2', name: 'New Hire', email: 'newhire@test.com' }
+
+      ;(mockDb.onboardingTemplate.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(mockTemplate)
+      ;(mockDb as unknown as { user: { findUnique: ReturnType<typeof vi.fn> } }).user = { findUnique: vi.fn().mockResolvedValue(mockAssignee) }
+      ;(mockDb.onboardingTask.createMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 2 })
+
+      const caller = onboardingRouter.createCaller({ session: adminSession, db: mockDb })
+      const result = await caller.assignTemplate({
+        templateId: 'tmpl-1',
+        assigneeId: 'user-2',
+        startDate: new Date('2026-04-01'),
+      })
+
+      expect(result).toMatchObject({ tasksCreated: 2 })
+      expect(mockDb.onboardingTask.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.arrayContaining([
+            expect.objectContaining({ title: 'Setup laptop', assigneeId: 'user-2' }),
+            expect.objectContaining({ title: 'Meet the team', assigneeId: 'user-2' }),
+          ]),
+        })
+      )
+    })
+  })
+
+  describe('completeTask happy path', () => {
+    it('owner completes task successfully', async () => {
+      const onboardingRouter = await getOnboardingRouter()
+      const mockDb = buildMockDb()
+      const mockTask = {
+        id: 'task-1',
+        assigneeId: 'member-1',
+        title: 'Setup laptop',
+        status: 'PENDING',
+      }
+      const updatedTask = { ...mockTask, status: 'DONE' }
+      ;(mockDb.onboardingTask.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(mockTask)
+      ;(mockDb.onboardingTask.update as ReturnType<typeof vi.fn>).mockResolvedValue(updatedTask)
+
+      const caller = onboardingRouter.createCaller({ session: memberSession, db: mockDb })
+      const result = await caller.completeTask({ taskId: 'task-1' })
+
+      expect(result).toMatchObject({ status: 'DONE' })
+      expect(mockDb.onboardingTask.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: 'DONE' },
+        })
+      )
+    })
   })
 })

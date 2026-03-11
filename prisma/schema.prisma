@@ -146,10 +146,11 @@ model LeaveRequest {
 // ─── Onboarding ───────────────────────────────────────────────────────────────
 
 model OnboardingTemplate {
-  id        String   @id @default(cuid())
-  role      String
-  title     String
-  createdAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  role         String
+  title        String
+  taskPatterns Json     @default("[]")
+  createdAt    DateTime @default(now())
 
   tasks OnboardingTask[]
 }
