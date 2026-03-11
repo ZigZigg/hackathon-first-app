@@ -105,7 +105,11 @@ export default function MyReviewsPage() {
       ) : (
         <div className="space-y-4">
           {reviews.map((review) => {
-            const ratings = review.ratings as Record<string, number>
+            const ratingsRaw = review.ratings
+            const ratings: Record<string, number> =
+              ratingsRaw !== null && typeof ratingsRaw === 'object' && !Array.isArray(ratingsRaw)
+                ? (ratingsRaw as Record<string, number>)
+                : {}
             const ratingEntries = Object.entries(ratings)
             const avgRating =
               ratingEntries.length > 0

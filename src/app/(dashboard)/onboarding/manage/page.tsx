@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, memo } from 'react'
+import { useState, memo, useEffect, useRef } from 'react'
 import { Plus, Trash2, ClipboardList, UserPlus, ChevronDown, ChevronUp } from 'lucide-react'
 import { api } from '@/lib/trpc/client'
 import { Button } from '@/components/ui/button'
@@ -14,8 +14,8 @@ const TemplateCard = memo(function TemplateCard({
 }: {
   template: { id: string; title: string; role: string; taskPatterns: unknown }
 }) {
-  const patterns = template.taskPatterns as TemplateTask[] | null
-  const taskCount = Array.isArray(patterns) ? patterns.length : 0
+  const patterns = Array.isArray(template.taskPatterns) ? (template.taskPatterns as TemplateTask[]) : null
+  const taskCount = patterns?.length ?? 0
   return (
     <div className="rounded-xl border bg-card shadow-sm p-5 flex items-start justify-between">
       <div>
@@ -162,6 +162,13 @@ function AssignTemplateForm({ templates }: { templates: { id: string; title: str
   const [startDate, setStartDate] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+    }
+  }, [])
 
   const { mutate, isPending } = api.onboarding.assignTemplate.useMutation({
     onSuccess: () => {
@@ -170,7 +177,7 @@ function AssignTemplateForm({ templates }: { templates: { id: string; title: str
       setStartDate('')
       setError('')
       setSuccess(true)
-      setTimeout(() => setSuccess(false), 3000)
+      timerRef.current = setTimeout(() => setSuccess(false), 3000)
     },
     onError: (e) => setError(e.message),
   })

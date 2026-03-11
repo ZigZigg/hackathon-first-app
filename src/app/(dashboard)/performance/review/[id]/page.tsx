@@ -139,7 +139,11 @@ export default function PerformanceReviewPage() {
     )
   }
 
-  const existingRatings = review.ratings as Record<string, number>
+  const ratingsRaw = review.ratings
+  const existingRatings: Record<string, number> =
+    ratingsRaw !== null && typeof ratingsRaw === 'object' && !Array.isArray(ratingsRaw)
+      ? (ratingsRaw as Record<string, number>)
+      : {}
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -215,6 +219,13 @@ export default function PerformanceReviewPage() {
               </Button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Read-only notice for VIEWERs */}
+      {!isMember && (
+        <div className="rounded-xl border bg-muted/30 p-4 text-center text-sm text-muted-foreground">
+          This review is read-only. Only managers and admins can submit ratings.
         </div>
       )}
 

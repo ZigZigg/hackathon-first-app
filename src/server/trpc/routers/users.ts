@@ -17,6 +17,7 @@ export const usersRouter = router({
         leaveBalance: true,
       },
       orderBy: { name: 'asc' },
+      take: 100,
     })
   }),
 
@@ -41,6 +42,7 @@ export const usersRouter = router({
       where: { managerId: ctx.session.user.id },
       select: { id: true, name: true, email: true, role: true },
       orderBy: { name: 'asc' },
+      take: 100,
     })
   }),
 })
