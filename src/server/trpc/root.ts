@@ -1,7 +1,8 @@
 import { router } from './trpc'
+import { leaveRouter } from './routers/leave'
 
 export const appRouter = router({
-  // routers added here as features are built
+  leave: leaveRouter,
 })
 
 export type AppRouter = typeof appRouter
