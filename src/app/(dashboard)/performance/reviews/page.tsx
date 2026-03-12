@@ -7,7 +7,7 @@ import { api } from '@/lib/trpc/client'
 const REVIEW_STATUS_STYLES: Record<string, string> = {
   SUBMITTED: 'bg-blue-100 text-blue-800 border-blue-200',
   DRAFT: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-  ACKNOWLEDGED: 'bg-green-100 text-green-800 border-green-200',
+  REVIEWED: 'bg-green-100 text-green-800 border-green-200',
 }
 
 function ReviewStatusBadge({ status }: { status: string }) {

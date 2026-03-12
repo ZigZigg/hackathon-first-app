@@ -1,7 +1,13 @@
+import { config } from 'dotenv'
+import path from 'path'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 
-const connectionString = process.env.DATABASE_URL ?? ''
+config({ path: path.resolve(__dirname, '../.env.local') })
+config({ path: path.resolve(__dirname, '../.env') })
+
+// Use DIRECT_URL for seeding (bypasses PgBouncer; DATABASE_URL uses pooler port which blocks DDL/auth)
+const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL ?? ''
 const adapter = new PrismaPg({ connectionString })
 const db = new PrismaClient({ adapter })
 

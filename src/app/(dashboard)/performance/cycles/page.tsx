@@ -5,6 +5,11 @@ import { api } from '@/lib/trpc/client'
 
 // Status styling — hoisted constant (rendering-hoist-jsx)
 const STATUS_STYLES: Record<string, { wrapper: string; dot: string; text: string }> = {
+  ACTIVE: {
+    wrapper: 'bg-green-100 border-green-200',
+    dot: 'bg-green-500',
+    text: 'text-green-800',
+  },
   OPEN: {
     wrapper: 'bg-green-100 border-green-200',
     dot: 'bg-green-500',

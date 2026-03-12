@@ -88,7 +88,7 @@ export function Sidebar() {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => void signOut()}
+          onClick={() => void signOut({ callbackUrl: '/auth/signin' })}
           className="w-full justify-start text-gray-400 hover:text-white hover:bg-gray-800"
         >
           <LogOut className="size-4 mr-2" />

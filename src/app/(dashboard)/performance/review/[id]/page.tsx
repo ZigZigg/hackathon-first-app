@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, memo } from 'react'
+import { useState, memo } from 'react'
 import { useParams } from 'next/navigation'
 import { Star, Sparkles, ChevronLeft } from 'lucide-react'
 import Link from 'next/link'
@@ -13,8 +13,6 @@ const CRITERIA = [
   { key: 'collaboration', label: 'Collaboration', description: 'Teamwork, communication, and support' },
   { key: 'growth', label: 'Growth', description: 'Learning, adaptability, and development' },
 ] as const
-
-type CriteriaKey = (typeof CRITERIA)[number]['key']
 
 // Star rating component
 const StarRating = memo(function StarRating({
@@ -57,59 +55,20 @@ export default function PerformanceReviewPage() {
   const { id } = useParams<{ id: string }>()
   const { data: session } = useSession()
   const isAdmin = (session?.user as { role?: string } | undefined)?.role === 'ADMIN'
-  const isMember = ['ADMIN', 'MEMBER'].includes(
-    (session?.user as { role?: string } | undefined)?.role ?? ''
-  )
 
   const { data: reviews, isLoading } = api.performance.myReviews.useQuery()
   const review = reviews?.find((r) => r.id === id)
 
-  const [ratings, setRatings] = useState<Record<CriteriaKey, number>>({
-    performance: 0,
-    collaboration: 0,
-    growth: 0,
-  })
-  const [comments, setComments] = useState('')
-  const [submitError, setSubmitError] = useState('')
-  const [submitSuccess, setSubmitSuccess] = useState(false)
+  const [generateError, setGenerateError] = useState('')
 
   const utils = api.useUtils()
-
-  const { mutate: submitReview, isPending: submitting } = api.performance.submitReview.useMutation({
-    onSuccess: () => {
-      setSubmitSuccess(true)
-      void utils.performance.myReviews.invalidate()
-    },
-    onError: (e) => setSubmitError(e.message),
-  })
 
   const { mutate: generateSummary, isPending: generating } = api.performance.generateSummary.useMutation({
     onSuccess: () => {
       void utils.performance.myReviews.invalidate()
     },
-    onError: (e) => setSubmitError(e.message),
+    onError: (e) => setGenerateError(e.message),
   })
-
-  const updateRating = useCallback((key: CriteriaKey, value: number) => {
-    setRatings((r) => ({ ...r, [key]: value }))
-  }, [])
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    if (!review) return
-    const missing = CRITERIA.filter((c) => ratings[c.key] === 0)
-    if (missing.length > 0) {
-      setSubmitError(`Please rate: ${missing.map((c) => c.label).join(', ')}`)
-      return
-    }
-    setSubmitError('')
-    submitReview({
-      cycleId: review.cycleId,
-      revieweeId: review.revieweeId,
-      ratings: ratings,
-      comments: comments || undefined,
-    })
-  }
 
   if (isLoading) {
     return (
@@ -207,7 +166,7 @@ export default function PerformanceReviewPage() {
             </div>
           )}
           {isAdmin && !review.aiSummary && (
-            <div className="mt-4">
+            <div className="mt-4 space-y-2">
               <Button
                 variant="outline"
                 onClick={() => generateSummary({ entryId: review.id })}
@@ -217,69 +176,16 @@ export default function PerformanceReviewPage() {
                 <Sparkles className="h-4 w-4" />
                 {generating ? 'Generating...' : 'Generate AI Summary'}
               </Button>
+              {generateError && <p className="text-sm text-destructive">{generateError}</p>}
             </div>
           )}
         </div>
       )}
 
-      {/* Read-only notice for VIEWERs */}
-      {!isMember && (
-        <div className="rounded-xl border bg-muted/30 p-4 text-center text-sm text-muted-foreground">
-          This review is read-only. Only managers and admins can submit ratings.
-        </div>
-      )}
-
-      {/* Submit / update ratings form — MEMBER/ADMIN only */}
-      {isMember && (
-        <div className="rounded-xl border bg-card shadow-sm p-6">
-          <h2 className="text-lg font-semibold text-foreground mb-1">
-            {Object.keys(existingRatings).length > 0 ? 'Update Ratings' : 'Submit Ratings'}
-          </h2>
-          <p className="text-sm text-muted-foreground mb-6">Rate each dimension from 1 (needs improvement) to 5 (exceptional)</p>
-
-          {submitSuccess ? (
-            <div className="rounded-lg bg-green-50 border border-green-100 p-4 text-center">
-              <p className="text-sm font-medium text-green-800">Review submitted successfully!</p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {CRITERIA.map((criterion) => (
-                <div key={criterion.key}>
-                  <div className="flex items-start justify-between mb-2">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">{criterion.label}</p>
-                      <p className="text-xs text-muted-foreground">{criterion.description}</p>
-                    </div>
-                    <StarRating
-                      value={ratings[criterion.key]}
-                      onChange={(v) => updateRating(criterion.key, v)}
-                    />
-                  </div>
-                </div>
-              ))}
-
-              <div>
-                <label className="block text-sm font-medium text-foreground mb-1">
-                  Comments <span className="text-muted-foreground font-normal">(optional)</span>
-                </label>
-                <textarea
-                  value={comments}
-                  onChange={(e) => setComments(e.target.value)}
-                  rows={3}
-                  placeholder="Add any additional feedback or context..."
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-                />
-              </div>
-
-              {submitError && <p className="text-sm text-destructive">{submitError}</p>}
-
-              <Button type="submit" disabled={submitting} className="w-full">
-                {submitting ? 'Submitting...' : 'Submit Review'}
-              </Button>
-            </form>
-          )}
-        </div>
-      )}
+      {/* Read-only notice */}
+      <div className="rounded-xl border bg-muted/30 p-4 text-center text-sm text-muted-foreground">
+        This is your performance review. Ratings are submitted by your reviewer.
+      </div>
     </div>
   )
 }
